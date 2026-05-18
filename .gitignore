@@ -1,0 +1,13 @@
+# Lingkungan Virtual dan Cache
+__pycache__/
+*.pyc
+.venv/
+env/
+v打env/
+
+# Konfigurasi Rahasia
+.env
+
+# Sistem Operasi
+.DS_Store
+Thumbs.db
