@@ -1,41 +1,41 @@
-import os
-from fastapi import FastAPI, Request
-from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse
+import uvicorn
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel
+from rag_engine import get_financial_answer
 from fastapi.middleware.cors import CORSMiddleware
-from backend.rag_engine import get_financial_answer
 
-app = FastAPI(title="AI Financial Analyst Server")
+app = FastAPI(title="AI Financial Analyst API", description="API lokal untuk RAG Analisis Dokumen Keuangan")
 
-# Mengaktifkan CORS agar aplikasi bisa diuji secara lokal dengan fleksibel
+# CORS diaktifkan penuh agar index.html yang dibuka dari file:// bisa mengakses API lokal ini
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=["*"], 
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-# Menentukan jalur (path) absolute untuk folder frontend
-BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-FRONTEND_DIR = os.path.join(BASE_DIR, "frontend")
+# Menyesuaikan nama variabel dengan payload fetch di index.html (biasanya menggunakan 'query')
+class QueryRequest(BaseModel):
+    query: str
 
-# Endpoint API untuk Analisis Dokumen
 @app.post("/api/analyze")
-async def analyze_financials(request: Request):
-    data = await request.json()
-    query = data.get("query")
-    if not query:
-        return {"error": "Pertanyaan tidak boleh kosong."}
-    
-    # Memanggil mesin RAG untuk mendapatkan jawaban
-    answer = get_financial_answer(query)
-    return {"answer": answer}
+async def analyze_document(req: QueryRequest):
+    try:
+        # Validasi input kosong
+        if not req.query.strip():
+            raise HTTPException(status_code=400, detail="Pertanyaan tidak boleh kosong.")
+            
+        # Memanggil mesin RAG dari rag_engine.py
+        answer = get_financial_answer(req.query)
+        
+        # Mengembalikan response dalam format JSON yang sederhana agar mudah dibaca oleh frontend
+        return {
+            "answer": answer
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
-# Melayani File Statis Frontend (index.html) pada rute utama "/"
-@app.get("/")
-async def serve_frontend():
-    index_file = os.path.join(FRONTEND_DIR, "index.html")
-    if os.path.exists(index_file):
-        return FileResponse(index_file)
-    return {"error": "Frontend index.html tidak ditemukan di server."}
+# Blok ini memungkinkan Anda menjalankan server langsung dengan perintah: python main.py
+if __name__ == "__main__":
+    uvicorn.run("main:app", host="127.0.0.1", port=8000, reload=True)

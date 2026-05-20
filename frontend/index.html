@@ -43,7 +43,7 @@
     </div>
 
     <div class="input-area">
-        <input type="text" id="userInput" placeholder="Contoh: Berapa lembar saham yang ditawarkan dan berapa harganya?..." onkeypress="handleKeyPress(event)">
+        <input type="text" id="userInput" placeholder="Contoh: Berapa total aset lancar pada tahun pembukuan terakhir?..." onkeypress="handleKeyPress(event)">
         <button id="sendBtn" onclick="sendMessage()">Analisis</button>
     </div>
 </div>
@@ -58,6 +58,7 @@
         msgDiv.className = `message ${sender === 'user' ? 'user-msg' : 'ai-msg'}`;
         
         if (isMarkdown) {
+            // Marked.js akan mengubah response markdown Gemini menjadi elemen HTML yang rapi
             msgDiv.innerHTML = marked.parse(text);
         } else {
             msgDiv.textContent = text;
@@ -72,34 +73,38 @@
         const text = userInput.value.trim();
         if (!text) return;
 
+        // Menampilkan pesan pengguna
         appendMessage(text, 'user');
         userInput.value = '';
         
+        // Menampilkan indikator loading
         const loadingMsg = appendMessage("Menganalisis dokumen...", 'ai-msg');
         loadingMsg.classList.add('loading');
         
         sendBtn.disabled = true;
 
         try {
-            const response = await fetch('/api/analyze', {
+            // Mengirim request ke API backend lokal
+            const response = await fetch('http://127.0.0.1:8000/api/analyze', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
                 },
-                body: JSON.stringify({ query: userQuery })
+                body: JSON.stringify({ query: text }) 
             });
 
             const result = await response.json();
             chatBox.removeChild(loadingMsg);
 
-            if (result.status === 'success') {
-                appendMessage(result.data.answer, 'ai', true);
+            // Mengecek apakah respons berhasil dan memiliki data jawaban
+            if (response.ok && result.answer) {
+                appendMessage(result.answer, 'ai', true);
             } else {
-                appendMessage("Error: " + (result.detail || "Terjadi kesalahan pada server."), 'ai');
+                appendMessage("Error: Terjadi kesalahan saat membaca dokumen dari server.", 'ai');
             }
         } catch (error) {
             chatBox.removeChild(loadingMsg);
-            appendMessage("Gagal terhubung ke server. Pastikan FastAPI sudah berjalan.", 'ai');
+            appendMessage("Gagal terhubung ke server. Pastikan Anda sudah menjalankan 'python3 main.py' di terminal.", 'ai');
         }
 
         sendBtn.disabled = false;
